@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>👑 Raja Ultimate Assistant</title>
+
+<style>
+body{
+    margin:0;
+    font-family:Arial;
+    background:linear-gradient(135deg,#0f172a,#1e293b);
+    color:white;
+    text-align:center;
+}
+h1{margin-top:60px;font-size:35px;}
+button{
+    padding:15px 30px;
+    font-size:20px;
+    border:none;
+    border-radius:10px;
+    cursor:pointer;
+    background:#2563eb;
+    color:white;
+}
+button.listening{background:red;}
+#output{
+    margin:30px auto;
+    width:80%;
+    font-size:18px;
+    line-height:28px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>👑 Raja Ultimate Voice Assistant</h1>
+<button id="btn">🎤 Start Listening</button>
+<div id="output">Say: Raja open YouTube</div>
+
+<script>
+const OPENAI_KEY = "YOUR_OPENAI_KEY";
+const WEATHER_KEY = "YOUR_OPENWEATHER_KEY";
+
+const btn = document.getElementById("btn");
+const output = document.getElementById("output");
+
+const recognition = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+recognition.lang = "en-US";
+recognition.continuous = true;
+
+btn.onclick = () => {
+    recognition.start();
+    btn.classList.add("listening");
+    output.innerHTML="🎧 Listening...";
+};
+
+recognition.onresult = async function(event){
+    let command = event.results[event.results.length-1][0].transcript.toLowerCase();
+    output.innerHTML="You said: "+command;
+
+    if(!command.includes("raja")){
+        speak("Say Raja first");
+        return;
+    }
+
+    // Remove wake word
+    command = command.replace("raja","").trim();
+
+    // OPEN ANY WEBSITE
+    if(command.startsWith("open")){
+        let site = command.replace("open","").trim();
+        site = site.replace(/\s/g,"");
+        speak("Opening "+site);
+        window.open("https://"+site+".com","_blank");
+        return;
+    }
+
+    // YouTube Search
+    if(command.includes("search youtube")){
+        let query = command.replace("search youtube","").trim();
+        speak("Searching on YouTube");
+        window.open("https://www.youtube.com/results?search_query="+query,"_blank");
+        return;
+    }
+
+    // Google Search
+    if(command.includes("search")){
+        let query = command.replace("search","").trim();
+        speak("Searching Google");
+        window.open("https://www.google.com/search?q="+query,"_blank");
+        return;
+    }
+
+    // DATE
+    if(command.includes("date") || command.includes("तारीख")){
+        let date = new Date().toLocaleDateString();
+        speak("Today's date is "+date);
+        return;
+    }
+
+    // TIME
+    if(command.includes("time") || command.includes("समय")){
+        let time = new Date().toLocaleTimeString();
+        speak("The time is "+time);
+        return;
+    }
+
+    // WEATHER (Auto location)
+    if(command.includes("weather") || command.includes("मौसम")){
+        navigator.geolocation.getCurrentPosition(async pos=>{
+            let lat = pos.coords.latitude;
+            let lon = pos.coords.longitude;
+
+            let res = await fetch(
+            `https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&appid=${WEATHER_KEY}&units=metric`
+            );
+            let data = await res.json();
+            let msg = `Temperature is ${data.main.temp} degree and weather is ${data.weather[0].description}`;
+            speak(msg);
+            output.innerHTML += "<br>🌦 "+msg;
+        });
+        return;
+    }
+
+    // AI FALLBACK
+    let aiRes = await fetch("https://api.openai.com/v1/chat/completions",{
+        method:"POST",
+        headers:{
+            "Content-Type":"application/json",
+            "Authorization":"Bearer "+OPENAI_KEY
+        },
+        body:JSON.stringify({
+            model:"gpt-4o-mini",
+            messages:[
+                {role:"system",content:"You are Raja smart voice assistant."},
+                {role:"user",content:command}
+            ]
+        })
+    });
+
+    let aiData = await aiRes.json();
+    let reply = aiData.choices[0].message.content;
+    speak(reply);
+    output.innerHTML += "<br>🤖 "+reply;
+};
+
+function speak(text){
+    let speech = new SpeechSynthesisUtterance(text);
+    speech.lang="en-US";
+    window.speechSynthesis.speak(speech);
+}
+</script>
+
+</body>
+</html>
